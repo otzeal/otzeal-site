@@ -1174,13 +1174,53 @@
         let digits = value.replace(/\D/g, '');
         if (digits.startsWith('91') && digits.length === 12) digits = digits.slice(2);
         if (digits.startsWith('0') && digits.length === 11) digits = digits.slice(1);
-        if (digits.length > 10) digits = digits.slice(0, 10);
         return digits;
+      }
+
+      // Link a saved lead to an existing Analytics session, when available.
+      // The form still works if tags are blocked, slow or disabled.
+      const gaStream = 'G-1MEW2PKTX6';
+      function analyticsAvailable() {
+        if (window['ga-disable-' + gaStream] || navigator.globalPrivacyControl ||
+            navigator.doNotTrack === '1' || typeof window.gtag !== 'function') return false;
+        let allowed = true;
+        for (const item of window.dataLayer) {
+          if (item?.[0] === 'consent' && item[2]?.analytics_storage) {
+            allowed = item[2].analytics_storage === 'granted';
+          }
+        }
+        return allowed && /(?:^|;\s*)_ga=/.test(document.cookie);
+      }
+
+      async function addAnalyticsSession(params, start) {
+        let timer;
+        try {
+          if (!analyticsAvailable()) return;
+          const get = key => new Promise(done => window.gtag('get', gaStream, key, done));
+          const [cid, sid] = await Promise.race([
+            Promise.all([get('client_id'), get('session_id')]),
+            new Promise(resolve => { timer = setTimeout(() => resolve([]), 400); })
+          ]);
+          if (!analyticsAvailable() || !/^\d{1,10}\.[12]\d{9}$/.test(cid) ||
+              !/^[12]\d{9}$/.test(sid)) return;
+          const matches = document.cookie.split(/;\s*/).some(c =>
+            c.startsWith('_ga=') && c.endsWith('.' + cid));
+          if (!matches) return;
+          params.set('ga_client_id', cid);
+          params.set('ga_session_id', sid);
+          if (document.visibilityState === 'visible') {
+            params.set('ga_elapsed_ms', String(Math.max(1, Math.round(performance.now() - start))));
+          }
+        } catch {
+          // Skip analytics if unavailable.
+        } finally {
+          clearTimeout(timer);
+        }
       }
 
       opener.addEventListener('click', () => {
         if (modal.open) return;
-        window.dataLayer.push({ event: 'add_to_cart_click' });
+        try { window.dataLayer.push({ event: 'add_to_cart_click' }); } catch {}
         lastFocus = document.activeElement === document.body ? opener : document.activeElement;
         document.body.classList.add('modal-open');
         modal.showModal();
@@ -1224,55 +1264,49 @@
         }
         const raw = '91' + digits;
 
-        window.dataLayer.push({ event: 'waitlist_submit', method: 'whatsapp' });
+        const submittedAt = performance.now();
+        try { window.dataLayer.push({ event: 'waitlist_submit', method: 'whatsapp' }); } catch {}
         const params = new URLSearchParams();
         params.append('whatsapp', raw);
         params.append('source', 'otzeal.online');
 
-        const webhook = form.dataset.webhook.trim();
-        if (webhook) {
-          const controller = new AbortController();
-          request = controller;
-          const timeout = window.setTimeout(() => controller.abort(), 12000);
-          submit.disabled = true;
-          input.readOnly = true;
-          form.setAttribute('aria-busy', 'true');
-          try {
-            const response = await fetch(webhook, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-              body: params.toString(),
-              signal: controller.signal
-            });
-            if (!response.ok) throw new Error('HTTP ' + response.status);
-            const text = await response.text();
-            let data;
-            try { data = JSON.parse(text); } catch { throw new Error('Bad response'); }
-            if (request !== controller || !modal.open) return;
-            if (data && data.ok === false) {
-              if (data.error === 'already') {
-                error.textContent = 'This number is already registered. We will notify you when the first release is ready.';
-              } else {
-                error.textContent = 'We could not save your number. Please try again.';
-              }
-              input.focus();
-              return;
-            }
-          } catch (err) {
-            if (request === controller && modal.open) {
-              console.error('Waitlist submit failed:', err);
-              error.textContent = 'We could not save your number. Please try again.';
-              input.focus();
-            }
-            return;
-          } finally {
-            window.clearTimeout(timeout);
-            if (request === controller) {
-              request = null;
-              submit.disabled = false;
-              input.readOnly = false;
-              form.removeAttribute('aria-busy');
-            }
+        const webhook = (form.dataset.webhook || '').trim();
+        if (!webhook) {
+          error.textContent = 'We could not save your number. Please try again.';
+          return;
+        }
+        const controller = new AbortController();
+        request = controller;
+        const timeout = window.setTimeout(() => controller.abort(), 12000);
+        submit.disabled = true;
+        input.readOnly = true;
+        form.setAttribute('aria-busy', 'true');
+        try {
+          await addAnalyticsSession(params, submittedAt);
+          if (request !== controller || !modal.open) return;
+          const response = await fetch(webhook, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: params.toString(),
+            signal: controller.signal
+          });
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          const data = await response.json();
+          if (request !== controller || !modal.open) return;
+          if (data?.ok !== true) throw new Error('Save unconfirmed');
+        } catch {
+          if (request === controller && modal.open) {
+            error.textContent = 'We could not save your number. Please try again.';
+            input.focus();
+          }
+          return;
+        } finally {
+          window.clearTimeout(timeout);
+          if (request === controller) {
+            request = null;
+            submit.disabled = false;
+            input.readOnly = false;
+            form.removeAttribute('aria-busy');
           }
         }
 
