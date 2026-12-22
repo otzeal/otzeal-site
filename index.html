@@ -23,7 +23,7 @@
   <meta property="og:image:alt" content="OTZEAL Roasted Muesli Bar in its 50 g pack">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://otzeal.online/">
-  <link rel="icon" href="assets/favicon.webp" type="image/webp" sizes="256x256">
+  <link rel="icon" href="assets/favicon.png" type="image/png" sizes="256x256">
   <link rel="preload" as="image" href="assets/OTZEAL-3dCustom.webp" fetchpriority="high">
   <script>
     (() => {
@@ -329,6 +329,18 @@
       object-fit: contain;
     }
     .hero-stage { aspect-ratio: 4 / 5; }
+    .bar-figure { width: 100%; min-width: 0; }
+    .bar-figure figcaption {
+      margin: 0;
+      padding-inline: 6px;
+      color: var(--muted);
+      font-size: 0.6875rem;
+      font-weight: 400;
+      line-height: 1.45;
+      letter-spacing: 0.015em;
+      text-align: center;
+      text-wrap: balance;
+    }
     .bar-stage { aspect-ratio: 3 / 4; }
     .bar-stage img { inset-block: 6%; height: 88%; }
     .texture-stage { aspect-ratio: 16 / 9; }
@@ -343,7 +355,7 @@
     .hero-slides {
       position: absolute;
       z-index: 1;
-      inset: 4% 0 9%;
+      inset: 4% 0 max(9%, 40px);
       width: 100%;
     }
     .hero-slide {
@@ -353,39 +365,67 @@
       height: 100%;
       object-fit: contain;
       opacity: 0;
-      transition: opacity 500ms ease;
     }
     .hero-slide.is-active { opacity: 1; }
     .hero-dots {
       position: absolute;
       z-index: 2;
       left: 50%;
-      bottom: 4px;
+      bottom: 0;
       transform: translateX(-50%);
       display: flex;
-      gap: 6px;
     }
     .hero-dot {
-      width: 28px;
-      height: 28px;
       display: grid;
       place-items: center;
-      border-radius: 50%;
+      width: 32px;
+      height: 40px;
+      border-radius: 12px;
+      touch-action: manipulation;
     }
     .hero-dot::before {
       content: "";
-      width: 9px;
-      height: 9px;
+      width: 8px;
+      height: 8px;
       border-radius: 50%;
-      border: 1px solid var(--muted);
-      transition: background-color 200ms ease, border-color 200ms ease, transform 200ms ease;
+      border: 2px solid var(--pine);
+      opacity: 0.8;
     }
-    .hero-dot.is-active::before {
-      background: var(--ink);
-      border-color: var(--ink);
-      transform: scale(1.15);
+    .hero-dot:focus-visible { outline-offset: -4px; }
+    .hero-dot:not(.is-active):hover::before { opacity: 1; transform: scale(1.15); }
+    /* The leading edge moves first. The two hit targets stay still. */
+    .hero-dots::after {
+      content: "";
+      position: absolute;
+      z-index: 1;
+      pointer-events: none;
+      top: calc(50% - 5px);
+      height: 10px;
+      left: calc(25% - 11px);
+      right: calc(75% - 11px);
+      background: var(--burnt);
+      border-radius: 999px;
     }
-    .hero-dot:hover::before { border-color: var(--ink); }
+    .hero-dots[data-view="1"]::after {
+      left: calc(75% - 11px);
+      right: calc(25% - 11px);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .hero-slide {
+        transition: opacity 500ms ease, transform 500ms cubic-bezier(.45, 0, .2, 1);
+      }
+      .hero-slide:first-child:not(.is-active) { transform: translateX(-16px); }
+      .hero-slide:last-child:not(.is-active) { transform: translateX(16px); }
+      .hero-dot::before { transition: opacity 180ms ease, transform 180ms ease; }
+      .hero-dots::after {
+        transition: left 380ms cubic-bezier(.45, 0, .2, 1),
+                    right 380ms cubic-bezier(.45, 0, .2, 1) 100ms;
+      }
+      .hero-dots[data-view="1"]::after { transition-delay: 100ms, 0ms; }
+    }
+    @media (forced-colors: active) {
+      .hero-dots::after { forced-color-adjust: none; background: Highlight; }
+    }
 
     .section {
       padding-block: var(--section-space);
@@ -723,7 +763,7 @@
         grid-template-columns: 0.85fr 1.15fr;
         gap: clamp(32px, 5.4vw, 80px);
       }
-      .bar-stage { width: 95%; justify-self: center; }
+      .bar-figure { width: 95%; justify-self: center; }
       .composition-grid, .origin-columns {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: clamp(32px, 5vw, 72px);
@@ -746,7 +786,7 @@
       .footer-inner .links { gap: 16px; font-size: 0.875rem; }
     }
     @media (max-width: 719px) {
-      .hero-stage, .bar-stage { max-width: 29rem; justify-self: center; }
+      .hero-stage, .bar-figure { max-width: 29rem; justify-self: center; }
       .facts li { justify-content: flex-start; }
       .product-panel { gap: 16px; }
       .product-panel .tag { width: 100%; }
@@ -875,11 +915,11 @@
         </svg>
         <div class="hero-slides">
           <img class="hero-slide is-active" src="assets/OTZEAL-3dCustom.webp" width="1200" height="1500" fetchpriority="high" loading="eager" decoding="async" alt="OTZEAL Roasted Muesli Bar 50 g pack, front view showing the illustrated ingredient panel">
-          <img class="hero-slide" src="assets/OTZEAL-Back.webp" width="1200" height="1500" loading="eager" decoding="async" alt="OTZEAL Roasted Muesli Bar 50 g pack, back view with ingredients and nutritional information">
+          <img class="hero-slide" aria-hidden="true" src="assets/OTZEAL-Back.webp" width="1200" height="1500" loading="eager" decoding="async" alt="OTZEAL Roasted Muesli Bar 50 g pack, back view with ingredients and nutritional information">
         </div>
-        <div class="hero-dots" role="tablist" aria-label="Pack image views">
-          <button type="button" class="hero-dot is-active" role="tab" aria-selected="true" aria-label="Front of pack" data-slide="0"></button>
-          <button type="button" class="hero-dot" role="tab" aria-selected="false" aria-label="Back of pack" data-slide="1"></button>
+        <div class="hero-dots" data-view="0" role="group" aria-label="Pack image views">
+          <button type="button" class="hero-dot is-active" aria-pressed="true" aria-label="Front of pack" data-slide="0"></button>
+          <button type="button" class="hero-dot" aria-pressed="false" aria-label="Back of pack" data-slide="1"></button>
         </div>
       </figure>
     </section>
@@ -891,11 +931,14 @@
         <p class="intro">A bar built from whole ingredients and slow roasting.</p>
       </div>
       <div class="product-panel">
-        <figure class="stage bar-stage">
-          <svg class="marker" viewBox="0 0 600 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-            <use href="#marker-pass"/>
-          </svg>
-          <img src="assets/OTZEAL-Bar-Standing.webp" width="900" height="1200" loading="lazy" decoding="async" alt="Unwrapped OTZEAL Roasted Muesli Bar with whole almonds, pumpkin seeds, rolled oats and cranberries">
+        <figure class="bar-figure">
+          <div class="stage bar-stage">
+            <svg class="marker" viewBox="0 0 600 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+              <use href="#marker-pass"/>
+            </svg>
+            <img src="assets/OTZEAL-Bar-Standing.webp" width="900" height="1200" loading="lazy" decoding="async" alt="Unwrapped OTZEAL Roasted Muesli Bar with whole almonds, pumpkin seeds, rolled oats and cranberries">
+          </div>
+          <figcaption>Images are for illustrative purposes only.</figcaption>
         </figure>
         <div class="panel product-info">
           <h3>Roasted Muesli Bar</h3>
@@ -1094,29 +1137,34 @@
         });
       }
 
-      const heroSlides = document.querySelectorAll('.hero-slide');
-      const heroDots = document.querySelectorAll('.hero-dot');
+      const heroStage = document.querySelector('.hero-stage');
+      const heroSlides = heroStage.querySelectorAll('.hero-slide');
+      const heroControls = heroStage.querySelector('.hero-dots');
+      const heroDots = heroControls.querySelectorAll('.hero-dot');
+      const heroMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
       let heroIndex = 0;
       let heroTimer = null;
+      let heroHovered = false;
       const heroInterval = 3000;
 
       function showHeroSlide(index) {
         heroIndex = index;
-        heroSlides.forEach((slide, i) => slide.classList.toggle('is-active', i === index));
+        heroControls.dataset.view = String(index);
+        heroSlides.forEach((slide, i) => {
+          slide.classList.toggle('is-active', i === index);
+          slide.setAttribute('aria-hidden', String(i !== index));
+        });
         heroDots.forEach((dot, i) => {
-          const active = i === index;
-          dot.classList.toggle('is-active', active);
-          dot.setAttribute('aria-selected', String(active));
+          dot.classList.toggle('is-active', i === index);
+          dot.setAttribute('aria-pressed', String(i === index));
         });
       }
-      function stopHeroSlides() {
-        if (heroTimer) {
-          clearInterval(heroTimer);
-          heroTimer = null;
-        }
-      }
-      function startHeroSlides() {
-        stopHeroSlides();
+
+      function syncHeroPlayback() {
+        clearInterval(heroTimer);
+        heroTimer = null;
+        if (heroSlides.length < 2 || heroMotion.matches || document.hidden || heroHovered ||
+            heroStage.querySelector(':focus-visible')) return;
         heroTimer = setInterval(() => {
           showHeroSlide((heroIndex + 1) % heroSlides.length);
         }, heroInterval);
@@ -1124,21 +1172,25 @@
 
       heroDots.forEach(dot => {
         dot.addEventListener('click', () => {
-          showHeroSlide(Number(dot.dataset.slide) || 0);
-          startHeroSlides();
+          showHeroSlide(Number(dot.dataset.slide));
+          syncHeroPlayback();
         });
       });
-
-      if (heroSlides.length > 1 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        startHeroSlides();
-        const heroStage = document.querySelector('.hero-stage');
-        if (heroStage) {
-          heroStage.addEventListener('pointerenter', stopHeroSlides);
-          heroStage.addEventListener('pointerleave', startHeroSlides);
-          heroStage.addEventListener('focusin', stopHeroSlides);
-          heroStage.addEventListener('focusout', startHeroSlides);
-        }
-      }
+      heroStage.addEventListener('pointerenter', event => {
+        if (event.pointerType !== 'mouse') return;
+        heroHovered = true;
+        syncHeroPlayback();
+      });
+      heroStage.addEventListener('pointerleave', event => {
+        if (event.pointerType !== 'mouse') return;
+        heroHovered = false;
+        syncHeroPlayback();
+      });
+      heroStage.addEventListener('focusin', syncHeroPlayback);
+      heroStage.addEventListener('focusout', () => requestAnimationFrame(syncHeroPlayback));
+      document.addEventListener('visibilitychange', syncHeroPlayback);
+      heroMotion.addEventListener('change', syncHeroPlayback);
+      syncHeroPlayback();
 
       window.dataLayer = window.dataLayer || [];
       const modal = document.getElementById('waitlist');
