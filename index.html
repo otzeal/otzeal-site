@@ -1206,10 +1206,35 @@
       let request;
       let outside = false;
 
+      // Report a confirmed waitlist submission to the existing OTZEAL Pixel.
+      // Limit to one Lead per page load. No form values go into this event.
+      let metaLeadSent = false;
+
+      function reportMetaLead(retriesLeft = 12) {
+        try {
+          if (metaLeadSent || window.Cookiebot?.consent?.marketing !== true) return;
+
+          if (typeof window.fbq !== 'function') {
+            // The Pixel may still be loading after consent.
+            // Recheck permission on each retry.
+            if (retriesLeft > 0) {
+              window.setTimeout(() => reportMetaLead(retriesLeft - 1), 250);
+            }
+            return;
+          }
+
+          window.fbq('trackSingle', '1180325104705877', 'Lead');
+          metaLeadSent = true;
+        } catch {
+          // A blocked or unavailable Pixel must never interrupt the waitlist.
+        }
+      }
+
       function clearError() {
         error.textContent = '';
         input.removeAttribute('aria-invalid');
       }
+
       function resetForm() {
         form.reset();
         clearError();
@@ -1232,6 +1257,7 @@
       // Link a saved lead to an existing Analytics session, when available.
       // The form still works if tags are blocked, slow or disabled.
       const gaStream = 'G-1MEW2PKTX6';
+
       function analyticsAvailable() {
         if (window['ga-disable-' + gaStream] || navigator.globalPrivacyControl ||
             navigator.doNotTrack === '1' || typeof window.gtag !== 'function') return false;
@@ -1278,12 +1304,18 @@
         modal.showModal();
         input.focus({ preventScroll: true });
       });
+
       modal.querySelector('.dismiss').addEventListener('click', () => modal.close());
-      modal.addEventListener('pointerdown', event => { outside = event.target === modal; });
+
+      modal.addEventListener('pointerdown', event => {
+        outside = event.target === modal;
+      });
+
       modal.addEventListener('click', event => {
         if (outside && event.target === modal) modal.close();
         outside = false;
       });
+
       modal.addEventListener('close', () => {
         if (request) request.abort();
         request = null;
@@ -1307,45 +1339,70 @@
         event.preventDefault();
         if (submit.disabled || form.hidden) return;
         clearError();
+
         const digits = normalizePhone(input.value);
+
         if (digits.length !== 10 || !/^[6-9]/.test(digits)) {
           input.setAttribute('aria-invalid', 'true');
           error.textContent = 'Enter a 10-digit Indian mobile number.';
           input.focus();
           return;
         }
-        const raw = '91' + digits;
 
+        const raw = '91' + digits;
         const submittedAt = performance.now();
-        try { window.dataLayer.push({ event: 'waitlist_submit', method: 'whatsapp' }); } catch {}
+
+        try {
+          window.dataLayer.push({
+            event: 'waitlist_submit',
+            method: 'whatsapp'
+          });
+        } catch {}
+
         const params = new URLSearchParams();
         params.append('whatsapp', raw);
         params.append('source', 'otzeal.online');
 
         const webhook = (form.dataset.webhook || '').trim();
+
         if (!webhook) {
           error.textContent = 'We could not save your number. Please try again.';
           return;
         }
+
         const controller = new AbortController();
         request = controller;
         const timeout = window.setTimeout(() => controller.abort(), 12000);
+
         submit.disabled = true;
         input.readOnly = true;
         form.setAttribute('aria-busy', 'true');
+
         try {
           await addAnalyticsSession(params, submittedAt);
+
           if (request !== controller || !modal.open) return;
+
           const response = await fetch(webhook, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            headers: {
+              'Content-Type': 'application/x-www-form-urlencoded'
+            },
             body: params.toString(),
             signal: controller.signal
           });
-          if (!response.ok) throw new Error('HTTP ' + response.status);
+
+          if (!response.ok) {
+            throw new Error('HTTP ' + response.status);
+          }
+
           const data = await response.json();
+
           if (request !== controller || !modal.open) return;
-          if (data?.ok !== true) throw new Error('Save unconfirmed');
+
+          if (data?.ok !== true) {
+            throw new Error('Save unconfirmed');
+          }
         } catch {
           if (request === controller && modal.open) {
             error.textContent = 'We could not save your number. Please try again.';
@@ -1354,6 +1411,7 @@
           return;
         } finally {
           window.clearTimeout(timeout);
+
           if (request === controller) {
             request = null;
             submit.disabled = false;
@@ -1367,6 +1425,9 @@
         copy.hidden = true;
         result.hidden = false;
         confirmation.focus();
+
+        // Meta Lead tracking after successful waitlist confirmation.
+        reportMetaLead();
       });
     })();
   </script>
